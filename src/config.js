@@ -24,7 +24,7 @@
 export const NDAX_REST_BASE_URL = 'https://api.ndax.io:8443/AP';
 export const NDAX_WS_URL = 'wss://api.ndax.io/WSGateway';
 
-const LIVE_UNLOCK_IN_CODE = false; // <-- edit this file to enable live (also needs NDAX_ALLOW_LIVE=true)
+const LIVE_UNLOCK_IN_CODE = true; // <-- edit this file to enable live (also needs NDAX_ALLOW_LIVE=true)
 
 function envInt(env, name, fallback) {
   const raw = env[name];
