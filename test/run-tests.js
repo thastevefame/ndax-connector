@@ -301,6 +301,10 @@ console.log('\n[client]');
     const f = mockFetch([jsonRes({ authenticated: false })]);
     await new NdaxLiveClient(liveConfig(), f).authenticate();
   }, 'not authenticated');
+  await throwsAsync('authenticate surfaces NDAX rejection reason', async () => {
+    const f = mockFetch([jsonRes({ authenticated: false, result: false, errormsg: 'Invalid_Signature', errorcode: 100 })]);
+    await new NdaxLiveClient(liveConfig(), f).authenticate();
+  }, 'Invalid_Signature');
 
   // resolveIds uses the auth response; throws when no account id is known
   await throwsAsync('resolveIds throws with no account id anywhere', async () => {
