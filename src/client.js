@@ -212,7 +212,11 @@ export class NdaxLiveClient {
       throw err;
     }
     if (!data || data.authenticated !== true) {
-      throw new Error('NDAX AuthenticateUser failed: not authenticated');
+      // Surface NDAX's own rejection reason (e.g. Invalid_API_Key,
+      // Invalid_Signature) — without it, a bad key and a bad formula look identical.
+      const reason = data && (data.errormsg || data.message) ? String(data.errormsg || data.message) : '';
+      const code = data && data.errorcode !== undefined ? ` (code ${data.errorcode})` : '';
+      throw new Error(`NDAX AuthenticateUser failed: not authenticated${reason ? `: ${reason}` : ''}${code}`);
     }
     const user = data.user || {};
     this._auth = {
