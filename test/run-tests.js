@@ -99,8 +99,8 @@ function jsonRes(body, status = 200) {
   return { status, body };
 }
 
-// Live-mode config for client tests (hand-built: the code lock means
-// loadConfig() can never produce isLive=true in this repo).
+// Live-mode config for client tests (hand-built: loadConfig() only
+// produces isLive=true with the code unlock AND NDAX_ALLOW_LIVE=true).
 function liveConfig(overrides = {}) {
   return {
     isLive: true,
@@ -146,8 +146,9 @@ console.log('\n[config]');
   eq('NDAX_ACCOUNT_ID parsed', configWith({ NDAX_ACCOUNT_ID: '42' }).accountId, 42);
 
   const live = configWith({ NDAX_ALLOW_LIVE: 'true' });
-  eq('env flag alone NEVER enables live (code change also required)', live.executionMode, 'paper');
-  eq('env flag alone: isLive stays false', live.isLive, false);
+  eq('code unlocked + env flag true enables live', live.executionMode, 'live');
+  eq('code unlocked + env flag true: isLive true', live.isLive, true);
+    eq('env flag absent: stays paper even with code unlocked', configWith({}).executionMode, 'paper');
   const typo = configWith({ NDAX_ALLOW_LIVE: 'True' });
   eq('env flag is case-sensitive (True != true)', typo.executionMode, 'paper');
 
