@@ -126,11 +126,11 @@ export class NdaxLiveClient {
     return buildAuthHeaders({ apiKey: this.apiKey, apiSecret: this.apiSecret, userId: this.userId });
   }
 
-  async request(functionName, payload = {}) {
+  async request(functionName, payload = {}, authHeaders) {
     const url = `${this.restBaseUrl}/${functionName}`;
     const retryable = READ_ONLY_FUNCTIONS.has(functionName);
     for (let attempt = 0; attempt <= 1; attempt += 1) {
-      const res = await this.fetchOnce(url, payload);
+      const res = await this.fetchOnce(url, payload, authHeaders);
       const text = await res.text();
       let data = null;
       try {
@@ -156,7 +156,7 @@ export class NdaxLiveClient {
   // Single upstream attempt with a hard timeout. AbortSignal.timeout
   // aborts the real fetch; the Promise.race covers fetch implementations
   // that ignore the signal (e.g. a mock that never resolves).
-  async fetchOnce(url, payload) {
+  async fetchOnce(url, payload, headers) {
     const timeoutMs = this.timeoutMs;
     let timeoutId;
     const timeoutPromise = new Promise((_, reject) => {
@@ -172,7 +172,7 @@ export class NdaxLiveClient {
       return await Promise.race([
         this.fetchImpl(url, {
           method: 'POST',
-          headers: this.headers(),
+          headers: headers || this.headers(),
           body: JSON.stringify(payload),
           signal: AbortSignal.timeout(timeoutMs),
         }),
@@ -191,38 +191,32 @@ export class NdaxLiveClient {
   // and this method throws: 2FA needs a human code (Authenticate2FA) and
   // the connector never guesses one.
   async authenticate() {
-    const nonce = String(Date.now());
-    // The signature is computed over (nonce + userId + apiKey) with the secret.
-    const sig = buildSignature({
-      secret: this.apiSecret,
-      nonce,
-      userId: this.userId,
-      apiKey: this.apiKey,
-    });
+    // Compute the headers ONCE: the headers and the body must share one nonce/signature.
+        const headers = this.headers();
     const body = {
       APIKey: this.apiKey,
-      Signature: sig,
+      Signature: headers.Signature,
       UserId: this.userId,
-      Nonce: nonce,
+      Nonce: headers.Nonce,
     };
-    const data = await this.request('AuthenticateUser', body);
-    if (data && data.requires2FA === true) {
+    const data = await this.request('AuthenticateUser', body, headers);
+    if (data && (data.Requires2FA === true || data.requires2FA === true)) {
       const err = new Error('NDAX account requires 2FA — provide the code via Authenticate2FA (manual step, never automated)');
       err.requires2FA = true;
       throw err;
     }
-    if (!data || data.authenticated !== true) {
+    if (!data || (data.Authenticated !== true && data.authenticated !== true)) {
       // Surface NDAX's own rejection reason (e.g. Invalid_API_Key,
       // Invalid_Signature) — without it, a bad key and a bad formula look identical.
       const reason = data && (data.errormsg || data.message) ? String(data.errormsg || data.message) : '';
       const code = data && data.errorcode !== undefined ? ` (code ${data.errorcode})` : '';
       throw new Error(`NDAX AuthenticateUser failed: not authenticated${reason ? `: ${reason}` : ''}${code}`);
     }
-    const user = data.user || {};
+    const user = data.User || data.user || {};
     this._auth = {
       user,
-      accountId: Number.isInteger(user.accountId) ? user.accountId : this.accountId,
-      omsId: Number.isInteger(user.omsId) ? user.omsId : this.omsId,
+      accountId: Number.isInteger(user.AccountId ?? user.accountId) ? (user.AccountId ?? user.accountId) : this.accountId,
+      omsId: Number.isInteger(user.OMSId ?? user.omsId) ? (user.OMSId ?? user.omsId) : this.omsId,
     };
     return this._auth;
   }
